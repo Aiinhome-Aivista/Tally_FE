@@ -566,7 +566,7 @@ const Connector = () => {
           readOnly={isReadOnly}
           onChange={e => setCustomRequest(e.target.value)}
           placeholder={`<ENVELOPE>\n  <HEADER>\n    <VERSION>1</VERSION>\n    <TALLYREQUEST>EXPORT</TALLYREQUEST>\n    <TYPE>DATA</TYPE>\n    <ID>VCHLEVEL</ID>\n  </HEADER>\n  <BODY>\n    <DESC>\n        <STATICVARIABLES>\n            <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>\n            <SVCURRENTCOMPANY>{COMPANY_NAME}</SVCURRENTCOMPANY>\n            <VARALTERID>{LAST_ALTER_ID}</VARALTERID>
-            <VARALTERID_END>{END_ALTER_ID}</VARALTERID_END>\n        </STATICVARIABLES>\n    </DESC>\n  </BODY>\n</ENVELOPE>`}
+            <VARALTERIDEND>{END_ALTER_ID}</VARALTERIDEND>\n        </STATICVARIABLES>\n    </DESC>\n  </BODY>\n</ENVELOPE>`}
         />
         {!isReadOnly && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
@@ -722,7 +722,7 @@ const Connector = () => {
             <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>
             <SVCURRENTCOMPANY>{COMPANY_NAME}</SVCURRENTCOMPANY>
             <VARALTERID>{LAST_ALTER_ID}</VARALTERID>
-            <VARALTERID_END>{END_ALTER_ID}</VARALTERID_END>
+            <VARALTERIDEND>{END_ALTER_ID}</VARALTERIDEND>
         </STATICVARIABLES>
     </DESC>
   </BODY>

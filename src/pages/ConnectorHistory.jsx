@@ -331,7 +331,8 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
           return {
             ...cfg,
             sync_status: live.status || cfg.sync_status,
-            rows_processed: live.records_fetched !== undefined ? live.records_fetched : cfg.rows_processed,
+            rows_processed: (live.status === 'IN_PROGRESS' || (live.records_fetched && live.records_fetched > 0)) ? (live.records_fetched || 0) : cfg.rows_processed,
+            last_alter_id: live.last_alter_id !== undefined ? live.last_alter_id : cfg.last_alter_id,
             last_sync: updatedLastSync,
           };
         })
@@ -757,8 +758,21 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                          config.rows_processed.toLocaleString()
                       )}
                     </td>
-                    <td style={{ fontFamily: 'monospace', fontSize: '0.85rem', color: 'var(--text-primary)' }}>
-                      {(config.last_alter_id || 0).toLocaleString()}
+                    <td style={{ fontWeight: 500 }}>
+                      {isLoading ? (
+                        <CustomSpinner size={18} color="var(--text-secondary)" />
+                      ) : config.sync_status === 'IN_PROGRESS' ? (
+                        (config.last_alter_id || 0) > 0 ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            {(config.last_alter_id || 0).toLocaleString()}
+                            <CustomSpinner size={15} color="var(--text-secondary)" />
+                          </span>
+                        ) : (
+                          <CustomSpinner size={18} color="var(--text-secondary)" />
+                        )
+                      ) : (
+                        (config.last_alter_id || 0).toLocaleString()
+                      )}
                     </td>
                     <td>
                       {(() => {
