@@ -826,6 +826,23 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                         </button>
                         <button
                           className="btn"
+                          style={{
+                            padding: '6px 8px',
+                            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                            color: '#6366f1',
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            opacity: (isRunning || isAnySyncRunning || config.sync_status === 'IN_PROGRESS') ? 0.35 : 1,
+                            cursor: (isRunning || isAnySyncRunning || config.sync_status === 'IN_PROGRESS') ? 'not-allowed' : 'pointer'
+                          }}
+                          title="Debug Sync (Run & Show Response)"
+                          onClick={() => handleRun(config)}
+                          disabled={isRunning || isAnySyncRunning || config.sync_status === 'IN_PROGRESS'}
+                        >
+                          Debug
+                        </button>
+                        <button
+                          className="btn"
                           style={{ padding: '6px 8px', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)' }}
                           title="Delete Connection"
                           onClick={() => handleDeleteClick(config)}
