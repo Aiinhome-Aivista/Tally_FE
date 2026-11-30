@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { api } from '../services/api';
 import { RefreshCw, DatabaseBackup, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -15,7 +15,7 @@ const LogHistory = () => {
     setIsLoading(true);
     try {
       const skip = (page - 1) * limit;
-      const res = await axios.get(`${API_URL}/logs?skip=${skip}&limit=${limit}`);
+      const res = await api.getLogs(null, limit, skip);
       setLogs(res.data.logs);
       setTotalLogs(res.data.total);
     } catch (err) {

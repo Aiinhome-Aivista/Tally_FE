@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { Plug, Save, CheckCircle, XCircle, Trash2, Database, Server, Settings, Loader2, Eye, EyeOff, Clock } from 'lucide-react';
+import { Save, CheckCircle, XCircle, Database, Server, Loader2, Eye, EyeOff, Clock } from 'lucide-react';
 import ConnectorHistory from './ConnectorHistory';
-
-const API_URL = import.meta.env.VITE_API_URL || '/api';
+import { api, API_URL } from '../services/api';
 
 // Auto-generate clean database name from company name
 const generateDbName = (name) => {
@@ -40,7 +39,7 @@ const Connector = () => {
   const [isEditMode, setIsEditMode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [customRequest, setCustomRequest] = useState('');
-  const [dynamicFiltersStr, setDynamicFiltersStr] = useState('{\n  "FROM_DATE": "2024-04-01",\n  "TO_DATE": "2025-03-31"\n}');
+  const [dynamicFiltersStr, setDynamicFiltersStr] = useState('{}');
   const [responsePayload, setResponsePayload] = useState('');
   const [syncProgress, setSyncProgress] = useState(0);
   const [syncStatus, setSyncStatus] = useState(null);
@@ -158,7 +157,7 @@ const Connector = () => {
           setCustomRequest(configData.request_xml || '');
           sessionStorage.setItem('tally_customRequest', configData.request_xml || '');
         }
-        
+
         setDynamicFiltersStr(configData.dynamic_filters ? JSON.stringify(configData.dynamic_filters, null, 2) : '');
 
         setHasConfig(true);
@@ -187,7 +186,7 @@ const Connector = () => {
       const res = await axios.get(`${API_URL}/config`);
       if (Array.isArray(res.data)) {
         setAllConfigs(res.data);
-        const configData = testName 
+        const configData = testName
           ? res.data.find(c => c.connection_name === testName)
           : res.data[0];
 
@@ -289,87 +288,13 @@ const Connector = () => {
     }
   };
 
-  const handleSaveConfig = async (e) => {
-    e.preventDefault();
-
-    if (!connectionName || !connectionName.trim()) {
-      showToast('error', 'Connection Name is required');
-      return;
-    }
-
-    const isSqlServer = mysqlConfig.db_type === 'sqlserver';
-    if (!mysqlConfig.host || !mysqlConfig.database || (!isSqlServer && !mysqlConfig.username)) {
-      showToast('error', isSqlServer ? 'Host and Database Name are required' : 'Database Host, Username, and Database are required');
-      return;
-    }
-
-    setIsLoading(true);
-    setStatus(null);
-    try {
-      // Save Target Database Config
-      const mysqlPayload = {
-        db_type: mysqlConfig.db_type || 'mysql',
-        host: mysqlConfig.host,
-        port: mysqlConfig.port ? Number(mysqlConfig.port) : (isSqlServer ? 1433 : 3306),
-        username: mysqlConfig.username || '',
-        password: mysqlConfig.password || '',
-        database_name: mysqlConfig.database
-      };
-      await axios.post(`${API_URL}/mysql/config`, mysqlPayload);
-
-      let parsedFilters = null;
-      if (dynamicFiltersStr && dynamicFiltersStr.trim()) {
-        try {
-          parsedFilters = JSON.parse(dynamicFiltersStr);
-        } catch (e) {
-          showToast('error', 'Dynamic Filters must be valid JSON');
-          setIsLoading(false);
-          return;
-        }
-      }
-
-      // Save Tally Config
-      const isSqlSrv = mysqlConfig.db_type === 'sqlserver';
-      const payload = {
-        connection_name: connectionName,
-        tally_host: host,
-        tally_port: port,
-        company_name: companyName,
-        report_name: reportName,
-        file_format: fileFormat,
-        request_xml: customRequest,
-        scheduler_timing: isSchedulerActive ? schedulerInterval : 'inactive',
-        dynamic_filters: parsedFilters,
-        database_name: mysqlConfig.database,
-        db_type: mysqlConfig.db_type || 'mysql',
-        db_host: mysqlConfig.host,
-        db_port: mysqlConfig.port ? Number(mysqlConfig.port) : (isSqlSrv ? 1433 : 3306),
-        db_username: mysqlConfig.username || '',
-        db_password: mysqlConfig.password || ''
-      };
-
-      if (isEditMode) {
-        await axios.put(`${API_URL}/config/${connectionName}`, payload);
-      } else {
-        await axios.post(`${API_URL}/config`, payload);
-      }
-      showToast('success', isEditMode ? 'Updated Successfully' : 'Saved Successfully');
-      setHasConfig(true);
-      setShowPassword(false);
-    setIsModalOpen(false);
-      setConnectionState('unknown');
-      checkConnectionStatus(host, port);
-      fetchConfig();
-    } catch (err) {
-      showToast('error', err.response?.data?.detail || 'Save Failed');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleValidateConnection = async () => {
-    if (!connectionName.trim()) {
-      showToast('error', 'Connection Name Required');
+    const missing = [];
+    if (!connectionName.trim()) missing.push('Connection Name');
+    if (!String(host || '').trim()) missing.push('Host');
+    if (!String(port || '').trim()) missing.push('Port');
+    if (missing.length > 0) {
+      showToast('error', `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} required`);
       return;
     }
 
@@ -377,7 +302,7 @@ const Connector = () => {
     setStatus(null);
 
     try {
-      await axios.post(`${API_URL}/sync/test`, {
+      await api.testTallyConnection({
         tally_host: host,
         tally_port: port,
         request_xml: ''
@@ -395,8 +320,13 @@ const Connector = () => {
 
   const handleValidateMysqlConnection = async () => {
     const isSqlServer = mysqlConfig.db_type === 'sqlserver';
-    if (!mysqlConfig.host || !mysqlConfig.database || (!isSqlServer && !mysqlConfig.username)) {
-      showToast('error', isSqlServer ? 'Host and Database Name are required' : 'Host, Username, and Database are required');
+    const missingFields = [];
+    if (!mysqlConfig.host?.trim()) missingFields.push('Host');
+    if (!String(mysqlConfig.port || '').trim()) missingFields.push('Port');
+    if (!isSqlServer && !mysqlConfig.username?.trim()) missingFields.push('Username');
+    if (!mysqlConfig.database?.trim()) missingFields.push('Database Name');
+    if (missingFields.length > 0) {
+      showToast('error', `${missingFields.join(', ')} ${missingFields.length === 1 ? 'is' : 'are'} required`);
       return;
     }
 
@@ -414,7 +344,7 @@ const Connector = () => {
         database_name: mysqlConfig.database
       };
 
-      const res = await axios.post(`${API_URL}/mysql/validate`, payload);
+      const res = await api.validateDbConfig(payload);
       if (res.data && res.data.status === 'SUCCESS') {
         showToast('success', res.data.message || 'Database Validated Successfully!');
         setMysqlConnectionState('connected');
@@ -430,8 +360,13 @@ const Connector = () => {
 
   const handleSaveMysqlConnection = async () => {
     const isSqlServer = mysqlConfig.db_type === 'sqlserver';
-    if (!mysqlConfig.host || !mysqlConfig.database || (!isSqlServer && !mysqlConfig.username)) {
-      showToast('error', isSqlServer ? 'Host and Database Name are required' : 'Host, Username, and Database are required');
+    const missingFields = [];
+    if (!mysqlConfig.host?.trim()) missingFields.push('Host');
+    if (!String(mysqlConfig.port || '').trim()) missingFields.push('Port');
+    if (!isSqlServer && !mysqlConfig.username?.trim()) missingFields.push('Username');
+    if (!mysqlConfig.database?.trim()) missingFields.push('Database Name');
+    if (missingFields.length > 0) {
+      showToast('error', `${missingFields.join(', ')} ${missingFields.length === 1 ? 'is' : 'are'} required`);
       return;
     }
 
@@ -456,14 +391,30 @@ const Connector = () => {
   const handleSendRequest = async (e) => {
     if (e) e.preventDefault();
 
-    if (!connectionName || !connectionName.trim()) {
-      showToast('error', 'Connection Name is required');
+    const missingConn = [];
+    if (!connectionName || !connectionName.trim()) missingConn.push('Connection Name');
+    if (!String(host || '').trim()) missingConn.push('Tally Host');
+    if (!String(port || '').trim()) missingConn.push('Tally Port');
+    if (!companyName || !companyName.trim()) missingConn.push('Company Name');
+    if (!reportName || !reportName.trim()) missingConn.push('Report Name');
+    if (missingConn.length > 0) {
+      showToast('error', `${missingConn.join(', ')} ${missingConn.length === 1 ? 'is' : 'are'} required`);
+      return;
+    }
+
+    if (connectionState !== 'connected') {
+      showToast('error', 'Please click "Validate Connection" to verify Tally connection first.');
       return;
     }
 
     const isSqlServer = mysqlConfig.db_type === 'sqlserver';
-    if (!mysqlConfig.host || !mysqlConfig.database || (!isSqlServer && !mysqlConfig.username)) {
-      showToast('error', isSqlServer ? 'Host and Database Name are required' : 'Host, Username, and Database are required');
+    const missingFields = [];
+    if (!mysqlConfig.host?.trim()) missingFields.push('DB Host');
+    if (!String(mysqlConfig.port || '').trim()) missingFields.push('DB Port');
+    if (!isSqlServer && !mysqlConfig.username?.trim()) missingFields.push('DB Username');
+    if (!mysqlConfig.database?.trim()) missingFields.push('Database Name');
+    if (missingFields.length > 0) {
+      showToast('error', `${missingFields.join(', ')} ${missingFields.length === 1 ? 'is' : 'are'} required`);
       return;
     }
 
@@ -548,14 +499,14 @@ const Connector = () => {
         tally_port: testPort,
         request_xml: testXml
       });
-      
+
       const logId = res.data.log_id;
       if (logId) {
         setResponsePayload(`Sync initiated in background... Please wait...`);
         showToast('success', 'Sync Started in Background');
         // Refresh table immediately so this connection shows "In Progress..." right away
         setHistoryRefreshKey(prev => prev + 1);
-        
+
         const pollProgress = async () => {
           try {
             const progressRes = await axios.get(`${API_URL}/sync/progress/${logId}`);
@@ -578,13 +529,13 @@ const Connector = () => {
             setIsSendingRequest(false);
           }
         };
-        
+
         setTimeout(pollProgress, 2000);
         return; // Exit early, polling will handle the rest
       } else {
-         setResponsePayload(res.data.response_xml || 'Request successful.');
-         setHistoryRefreshKey(prev => prev + 1);
-         setIsSendingRequest(false);
+        setResponsePayload(res.data.response_xml || 'Request successful.');
+        setHistoryRefreshKey(prev => prev + 1);
+        setIsSendingRequest(false);
       }
     } catch (err) {
       setResponsePayload(`ERROR: ${err.response?.data?.detail || 'Request failed.'}`);
@@ -614,7 +565,8 @@ const Connector = () => {
           value={customRequest}
           readOnly={isReadOnly}
           onChange={e => setCustomRequest(e.target.value)}
-          placeholder={`<ENVELOPE>\n  <HEADER>\n    <VERSION>1</VERSION>\n    <TALLYREQUEST>EXPORT</TALLYREQUEST>\n    <TYPE>DATA</TYPE>\n    <ID>VCHLEVEL</ID>\n  </HEADER>\n  <BODY>\n    <DESC>\n        <STATICVARIABLES>\n            <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>\n            <SVCURRENTCOMPANY>{COMPANY_NAME}</SVCURRENTCOMPANY>\n            <VARALTERID>{LAST_ALTER_ID}</VARALTERID>\n        </STATICVARIABLES>\n    </DESC>\n  </BODY>\n</ENVELOPE>`}
+          placeholder={`<ENVELOPE>\n  <HEADER>\n    <VERSION>1</VERSION>\n    <TALLYREQUEST>EXPORT</TALLYREQUEST>\n    <TYPE>DATA</TYPE>\n    <ID>VCHLEVEL</ID>\n  </HEADER>\n  <BODY>\n    <DESC>\n        <STATICVARIABLES>\n            <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>\n            <SVCURRENTCOMPANY>{COMPANY_NAME}</SVCURRENTCOMPANY>\n            <VARALTERID>{LAST_ALTER_ID}</VARALTERID>
+            <VARALTERID_END>{END_ALTER_ID}</VARALTERID_END>\n        </STATICVARIABLES>\n    </DESC>\n  </BODY>\n</ENVELOPE>`}
         />
         {!isReadOnly && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
@@ -713,7 +665,7 @@ const Connector = () => {
                 currentPort = lastCfg.tally_port || 9000;
                 retainedCompany = lastCfg.company_name || '';
                 isCopied = true;
-                
+
                 const lastDbType = lastCfg.db_type || 'mysql';
                 initialConfig = {
                   db_type: lastDbType,
@@ -737,7 +689,7 @@ const Connector = () => {
                 currentPort = 9000;
                 retainedCompany = '';
                 isCopied = false;
-                
+
                 initialConfig = {
                   db_type: 'mysql',
                   host: 'localhost',
@@ -751,7 +703,7 @@ const Connector = () => {
                 setMysqlConnectionState('unknown');
                 setIsDbCustomized(false);
               }
-              
+
               setCompanyName(retainedCompany);
               setHost(currentHost);
               setPort(currentPort);
@@ -770,15 +722,16 @@ const Connector = () => {
             <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>
             <SVCURRENTCOMPANY>{COMPANY_NAME}</SVCURRENTCOMPANY>
             <VARALTERID>{LAST_ALTER_ID}</VARALTERID>
+            <VARALTERID_END>{END_ALTER_ID}</VARALTERID_END>
         </STATICVARIABLES>
     </DESC>
   </BODY>
 </ENVELOPE>`);
               setSyncStatus(null);
               setSyncProgress(0);
-              
+
               setShowPassword(false);
-    setIsModalOpen(true);
+              setIsModalOpen(true);
             }}
           >
             Add Connector
@@ -855,6 +808,11 @@ const Connector = () => {
                     placeholder="e.g. Unique Ledger Sync"
                     disabled={isEditMode}
                   />
+                  {!isEditMode && connectionName.trim() && allConfigs.some(c => (c.connection_name || '').trim().toLowerCase() === connectionName.trim().toLowerCase()) && (
+                    <span style={{ fontSize: '0.78rem', color: 'var(--danger)', fontWeight: 500 }}>
+                      Connection Name already exists. Please use a different name.
+                    </span>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -956,7 +914,7 @@ const Connector = () => {
                         </span>
                       )}
                     </div>
-                    
+
                     <div style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1052,7 +1010,7 @@ const Connector = () => {
 
               <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', marginBottom: '20px' }}>
                 <h3 style={{ margin: '0 0 16px 0', fontSize: '1.1rem' }}>Target Database Configuration</h3>
-                
+
                 {/* Row 1: DB Type, Host, Port, Username */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
@@ -1063,7 +1021,7 @@ const Connector = () => {
                       onChange={e => {
                         const newType = e.target.value;
                         setIsDbCustomized(true);
-                        
+
                         // When switching Database Type, completely clean password, database name, and reset validation
                         const cleanConfig = {
                           db_type: newType,
@@ -1076,6 +1034,7 @@ const Connector = () => {
                         setMysqlConfig(cleanConfig);
                         setBaselineMysql(null);
                         setMysqlConnectionState('unknown');
+                        setShowPassword(false);
                       }}
                       style={{ backgroundColor: 'var(--bg-panel)', height: '44px' }}
                     >
@@ -1103,7 +1062,7 @@ const Connector = () => {
                       value={mysqlConfig.port}
                       onChange={e => handleMysqlChange('port', e.target.value === '' ? '' : Number(e.target.value))}
                       style={{ backgroundColor: 'var(--bg-panel)' }}
-                      placeholder={mysqlConfig.db_type === 'sqlserver' ? 'Optional' : '3306'}
+                      placeholder={mysqlConfig.db_type === 'sqlserver' ? 'e.g. 1433' : 'e.g. 3306'}
                     />
                   </div>
 

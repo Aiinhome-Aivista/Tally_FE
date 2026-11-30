@@ -165,6 +165,11 @@ const AuditLogView = ({ message }) => {
 
       <div>
         <div style={{ fontWeight: 700, marginBottom: '4px', color: 'var(--text-primary)' }}>Database Processing</div>
+        {(db.table_name || db.columns_count > 0) && (
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)', marginBottom: '6px' }}>
+            <strong>Table:</strong> <code>{db.table_name || 'N/A'}</code> | <strong>Columns:</strong> {db.columns_count || 0}
+          </div>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           <MetricChip id="db_ins" label="Inserted" value={db.inserted} clickable={false} />
           <MetricChip id="db_upd" label="Updated" value={db.updated} clickable={false} />
@@ -185,6 +190,11 @@ const AuditLogView = ({ message }) => {
           <div><strong>Company:</strong> {sync.company} | <strong>Report:</strong> {sync.report}</div>
           <div><strong>Previous LAST_ALTER_ID:</strong> {sync.previous_alter_id} → <strong>Current LAST_ALTER_ID:</strong> {sync.current_alter_id}</div>
           <div><strong>Start:</strong> {sync.start_time} | <strong>Completed:</strong> {sync.completion_time} | <strong>Status:</strong> {sync.status}</div>
+          {sync.error && (
+            <div style={{ marginTop: '4px', color: 'var(--danger)', fontWeight: 500, wordBreak: 'break-word' }}>
+              <strong>Error:</strong> {sync.error}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -232,7 +242,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     const connName = config.connection_name;
     setTogglingScheduler(prev => ({ ...prev, [connName]: true }));
     try {
-      const res = await axios.post(`${API_URL}/config/${connName}/toggle-scheduler`, {
+      const res = await api.toggleScheduler(connName, {
         scheduler_timing: newTiming
       });
       const updatedTiming = res.data.scheduler_timing || '';
@@ -660,6 +670,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                 <th>Report Name</th>
                 <th>Status</th>
                 <th>Rows Processed</th>
+                <th>Last Alter ID</th>
                 <th>Scheduler</th>
                 <th>Last Sync</th>
                 <th style={{ textAlign: 'center', minWidth: '140px' }}>Actions</th>
@@ -745,6 +756,9 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                       ) : (
                          config.rows_processed.toLocaleString()
                       )}
+                    </td>
+                    <td style={{ fontFamily: 'monospace', fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                      {(config.last_alter_id || 0).toLocaleString()}
                     </td>
                     <td>
                       {(() => {
