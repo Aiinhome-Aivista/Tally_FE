@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Eye, Play, Database, RefreshCw, XCircle, CheckCircle, Trash2, Edit2, Loader2 } from 'lucide-react';
+import { Eye, Play, Database, RefreshCw, XCircle, CheckCircle, Trash2, Edit2, Loader2, Bug } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -830,8 +830,6 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                             padding: '6px 8px',
                             backgroundColor: 'rgba(99, 102, 241, 0.1)',
                             color: '#6366f1',
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
                             opacity: (isRunning || isAnySyncRunning || config.sync_status === 'IN_PROGRESS') ? 0.35 : 1,
                             cursor: (isRunning || isAnySyncRunning || config.sync_status === 'IN_PROGRESS') ? 'not-allowed' : 'pointer'
                           }}
@@ -839,7 +837,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                           onClick={() => handleRun(config)}
                           disabled={isRunning || isAnySyncRunning || config.sync_status === 'IN_PROGRESS'}
                         >
-                          Debug
+                          <Bug size={15} />
                         </button>
                         <button
                           className="btn"
