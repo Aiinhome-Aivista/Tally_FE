@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Eye, Play, Database, RefreshCw, XCircle, CheckCircle, Trash2, Edit2, Loader2, Bug } from 'lucide-react';
+import { Eye, Play, Database, RefreshCw, XCircle, CheckCircle, Trash2, Edit2, Loader2, Bug, Square } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
@@ -680,14 +680,14 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
             <tbody>
               {isLoading && configs.length === 0 ? (
                 <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
+                  <td colSpan="10" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
                     <Loader2 size={36} className="spin" style={{ margin: '0 auto 12px', color: 'var(--accent-color)', display: 'block' }} />
                     <p style={{ margin: 0, fontWeight: 500, fontSize: '0.95rem' }}>Fetching connections... Please wait</p>
                   </td>
                 </tr>
               ) : filteredConfigs.length === 0 ? (
                 <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
+                  <td colSpan="10" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
                     <Database size={48} style={{ opacity: 0.5, marginBottom: '16px', display: 'inline-block' }} />
                     <p style={{ margin: 0 }}>
                       {configs.length === 0
@@ -839,6 +839,23 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                         >
                           <Bug size={15} />
                         </button>
+                        {config.sync_status === 'IN_PROGRESS' && (
+                          <button
+                            className="btn"
+                            style={{ padding: '6px 8px', backgroundColor: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)' }}
+                            title="Stop Stuck Sync"
+                            onClick={async () => {
+                              try {
+                                await axios.post(`${API_URL}/sync/stop`, { connection_name: config.connection_name });
+                                fetchConfigs();
+                              } catch (err) {
+                                console.error('Failed to stop sync:', err);
+                              }
+                            }}
+                          >
+                            <Square size={14} />
+                          </button>
+                        )}
                         <button
                           className="btn"
                           style={{ padding: '6px 8px', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)' }}

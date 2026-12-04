@@ -132,14 +132,14 @@ body {
 /* Main Content */
 .main-content {
   flex: 1;
-  padding: 40px;
+  padding: 16px 20px;
   overflow-y: auto;
 }
 
 .page-title {
-  font-size: 1.75rem;
+  font-size: 1.35rem;
   font-weight: 600;
-  margin-bottom: 32px;
+  margin-bottom: 16px;
 }
 
 /* Cards & Panels (Glassmorphism) */
@@ -149,7 +149,7 @@ body {
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  padding: 32px;
+  padding: 16px;
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
@@ -255,7 +255,8 @@ table {
 
 th {
   text-align: left;
-  padding: 16px;
+  padding: 10px 8px;
+  font-size: 0.78rem;
   color: var(--text-secondary);
   font-weight: 500;
   border-bottom: 1px solid var(--border-color);
@@ -263,7 +264,8 @@ th {
 }
 
 td {
-  padding: 16px;
+  padding: 10px 8px;
+  font-size: 0.82rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   white-space: nowrap;
 }

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Sun, Moon } from 'lucide-react';
-import Sidebar from './components/Sidebar';
 import Connector from './pages/Connector';
 import ConnectorHistory from './pages/ConnectorHistory';
 import LogHistory from './pages/LogHistory';
@@ -24,8 +23,7 @@ function App() {
   return (
     <Router>
       <div className="app-container">
-        <Sidebar />
-        <main className="main-content" style={{ display: 'flex', flexDirection: 'column' }}>
+        <main className="main-content" style={{ display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '100%' }}>
           {/* <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
             <button 
               onClick={toggleTheme}

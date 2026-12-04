@@ -511,6 +511,9 @@ const Connector = () => {
           try {
             const progressRes = await axios.get(`${API_URL}/sync/progress/${logId}`);
             if (progressRes.data.status === 'IN_PROGRESS') {
+              if (progressRes.data.message) {
+                setResponsePayload(progressRes.data.message);
+              }
               setTimeout(pollProgress, 2000);
             } else {
               if (progressRes.data.status === 'SUCCESS') {
@@ -545,7 +548,7 @@ const Connector = () => {
   };
 
   const getRequestResponseLayout = (isReadOnly, isEditMode) => (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', flex: 1, minHeight: '220px', height: 'auto' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', flex: 1, minHeight: '95px', height: 'auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
           <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--accent-color)' }}>Request XML:</label>
@@ -560,7 +563,7 @@ const Connector = () => {
             fontFamily: 'monospace',
             color: 'var(--text-primary)',
             resize: 'vertical',
-            minHeight: '200px'
+            minHeight: '90px'
           }}
           value={customRequest}
           readOnly={isReadOnly}
@@ -626,7 +629,7 @@ const Connector = () => {
 
   return (
     <div style={{ maxWidth: '1400px', margin: '0 auto', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', paddingBottom: '16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <h1 className="page-title" style={{ margin: 0 }}>Connector Configuration</h1>
         </div>
@@ -741,8 +744,8 @@ const Connector = () => {
 
       {hasConfig ? (
         <>
-          <div style={{ backgroundColor: 'var(--bg-panel)', padding: '24px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div style={{ backgroundColor: 'var(--bg-panel)', padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <h3 style={{ margin: 0 }}>Active Connection</h3>
               <div>
                 {connectionState === 'connected' && (
@@ -757,7 +760,7 @@ const Connector = () => {
                 )}
               </div>
             </div>
-            <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--border-color)' }}>
+            <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color)' }}>
               {getRequestResponseLayout(true, false)}
             </div>
           </div>
