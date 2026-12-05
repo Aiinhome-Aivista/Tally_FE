@@ -5,17 +5,6 @@ import { Save, CheckCircle, XCircle, Database, Server, Loader2, Eye, EyeOff, Clo
 import ConnectorHistory from './ConnectorHistory';
 import { api, API_URL } from '../services/api';
 
-// Auto-generate clean database name from company name
-const generateDbName = (name) => {
-  if (!name) return '';
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/_{2,}/g, '_')
-    .replace(/^_|_$/g, '')
-    .substring(0, 64);
-};
-
 const Connector = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -65,14 +54,6 @@ const Connector = () => {
   const [isSchedulerActive, setIsSchedulerActive] = useState(false);
   const [schedulerInterval, setSchedulerInterval] = useState('5');
   const [isAnySyncRunning, setIsAnySyncRunning] = useState(false);
-
-  // Auto-suggest DB name based on Company Name (user can still freely change it)
-  useEffect(() => {
-    if (!isEditMode && !isDbCustomized && companyName) {
-      const autoDb = generateDbName(companyName);
-      setMysqlConfig(prev => ({ ...prev, database: autoDb }));
-    }
-  }, [companyName, isEditMode, isDbCustomized]);
 
   const isMysqlConfigMatchingExisting = (cfg) => {
     if (!cfg || !cfg.database || !baselineMysql) {
@@ -473,6 +454,7 @@ const Connector = () => {
         await axios.post(`${API_URL}/config`, payload);
       }
       showToast('success', isEditMode ? 'Updated Successfully' : 'Saved Successfully');
+      setHistoryRefreshKey(prev => prev + 1);
 
       // Immediately select connection and start sync
       setSelectedConnectionName(connectionName);
@@ -559,11 +541,11 @@ const Connector = () => {
             backgroundColor: 'var(--bg-panel)',
             border: '1px solid var(--border-color)',
             borderRadius: '6px',
-            padding: '16px',
+            padding: isReadOnly ? '10px 12px' : '12px',
             fontFamily: 'monospace',
             color: 'var(--text-primary)',
             resize: 'vertical',
-            minHeight: '90px'
+            minHeight: isReadOnly ? '90px' : '155px'
           }}
           value={customRequest}
           readOnly={isReadOnly}
@@ -572,7 +554,7 @@ const Connector = () => {
             <VARALTERIDEND>{END_ALTER_ID}</VARALTERIDEND>\n        </STATICVARIABLES>\n    </DESC>\n  </BODY>\n</ENVELOPE>`}
         />
         {!isReadOnly && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
             <div style={{ display: 'flex', gap: '12px' }}>
               <button
                 type="submit"
@@ -790,7 +772,7 @@ const Connector = () => {
         <div className="modal-overlay">
           <form className="modal-content" style={{ width: '1100px', maxWidth: '95%', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onSubmit={handleSendRequest}>
             {/* Header - Fixed */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '24px 24px 16px 24px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-primary)', zIndex: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px 12px 24px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-primary)', zIndex: 10 }}>
               <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{isEditMode ? 'Edit Connector Configuration' : 'Add New Connector'}</h2>
               <button type="button" className="btn" style={{ background: 'transparent', padding: '8px', color: 'var(--text-secondary)' }} onClick={() => setIsModalOpen(false)}>
                 <XCircle size={24} />
@@ -798,8 +780,8 @@ const Connector = () => {
             </div>
 
             {/* Scrollable Body */}
-            <div style={{ padding: '24px 24px 20px 24px', overflowY: 'auto', flex: 1 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginBottom: '32px' }}>
+            <div style={{ padding: '16px 24px', overflowY: 'auto', flex: 1 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Connection Name <span style={{ color: 'var(--danger)' }}>*</span></label>
                   <input
@@ -893,7 +875,7 @@ const Connector = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '8px' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label">Company Name</label>
                     <input className="form-input" value={companyName} onChange={e => setCompanyName(e.target.value)} style={{ backgroundColor: 'var(--bg-panel)', height: '44px' }} placeholder="e.g. Acme Corp" />

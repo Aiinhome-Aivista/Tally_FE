@@ -941,14 +941,21 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                 <Database size={24} color="var(--accent-color)" />
               </div>
             </div>
-          ) : connectionLogs.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
-              <Database size={48} style={{ opacity: 0.3, marginBottom: '16px' }} />
-              <p>No logs found for this connection.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {connectionLogs.map((log) => {
+          ) : (() => {
+            const visibleLogs = connectionLogs.filter(
+              (log) => !/^(Batch #\d+:|Alter ID range #\d+:)/i.test((log.message || '').trim())
+            );
+            if (visibleLogs.length === 0) {
+              return (
+                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary)' }}>
+                  <Database size={48} style={{ opacity: 0.3, marginBottom: '16px' }} />
+                  <p>No logs found for this connection.</p>
+                </div>
+              );
+            }
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {visibleLogs.map((log) => {
                 const isSuccess = log.status === 'SUCCESS';
                 const isInProgress = log.status === 'IN_PROGRESS';
                 const borderColor = isSuccess 
@@ -1012,8 +1019,9 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                   </div>
                 );
               })}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
