@@ -79,6 +79,21 @@ const AuditLogView = ({ message }) => {
     </button>
   );
 
+  if (sync.status === 'ERROR' && Number(xml.total_xml_records || 0) === 0 && Number(db.inserted || 0) === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
+        <div style={{ color: '#ef4444', fontWeight: 600 }}>
+          Error: {sync.error || 'Sync failed.'}
+        </div>
+        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+          {sync.company ? `Company: ${sync.company}` : ''}
+          {sync.report ? ` | Report: ${sync.report}` : ''}
+          {sync.completion_time ? ` | Completed: ${sync.completion_time}` : ''}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
       <div>
@@ -305,6 +320,9 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
       }
     } catch (err) {
       console.error("Failed to fetch configs", err);
+      if (!err.response) {
+        setConfigs(prev => prev.map(c => c.sync_status === 'IN_PROGRESS' ? { ...c, sync_status: 'ERROR' } : c));
+      }
     } finally {
       if (!silent) {
         setTimeout(() => setIsLoading(false), 400);
@@ -338,7 +356,10 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
         })
       );
     } catch (err) {
-      // Silent background poll — ignore transient errors
+      // If backend is unreachable, stop showing IN_PROGRESS spinners
+      if (!err.response) {
+        setConfigs(prev => prev.map(c => c.sync_status === 'IN_PROGRESS' ? { ...c, sync_status: 'ERROR' } : c));
+      }
     }
   };
 
@@ -520,31 +541,43 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     }
     
     setIsSyncingAll(true);
-    showToast('success', 'Starting Sync All...');
-    // Immediately mark all rows as IN_PROGRESS for instant UI feedback
-    setConfigs(prev => prev.map(c => ({ ...c, sync_status: 'IN_PROGRESS' })));
+    showToast('success', 'Starting Sequential Sync All...');
     
-    // Start background sync for all configurations
+    // Run sync one by one: wait for each connection's sync & DB insertion to finish before starting the next
     for (const config of configs) {
+      setConfigs(prev => prev.map(c =>
+        c.connection_name === config.connection_name ? { ...c, sync_status: 'IN_PROGRESS' } : c
+      ));
       try {
-        await axios.post(`${API_URL}/sync/start`, {
+        const res = await axios.post(`${API_URL}/sync/start`, {
           connection_name: config.connection_name,
           tally_host: config.tally_host,
           tally_port: config.tally_port,
           request_xml: config.request_xml
         });
+        const logId = res.data?.log_id;
+        if (logId) {
+          while (true) {
+            await new Promise(r => setTimeout(r, 2000));
+            try {
+              const progressRes = await axios.get(`${API_URL}/sync/progress/${logId}`);
+              if (progressRes.data?.status !== 'IN_PROGRESS') {
+                break;
+              }
+            } catch (pollErr) {
+              console.error(`Polling error for ${config.connection_name}`, pollErr);
+              break;
+            }
+          }
+        }
       } catch (err) {
         console.error(`Failed to start sync for ${config.connection_name}`, err);
       }
-      // Small 300ms delay to prevent overwhelming the server
-      await new Promise(r => setTimeout(r, 300));
+      await fetchConfigs(true);
     }
     
-    showToast('success', 'All syncs initiated!');
+    showToast('success', 'Sync All completed!');
     setIsSyncingAll(false);
-    
-    // Refresh table immediately so rows show "In Progress"
-    fetchConfigs(true);
   };
   // --- END SYNC ALL STATE & FUNCTION ---
 
@@ -803,8 +836,15 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                         </button>
                         <button
                           className="btn"
-                          style={{ padding: '6px 8px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-color)' }}
-                          title="Edit Configuration"
+                          style={{
+                            padding: '6px 8px',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            color: 'var(--accent-color)',
+                            opacity: config.sync_status === 'IN_PROGRESS' ? 0.4 : 1,
+                            cursor: config.sync_status === 'IN_PROGRESS' ? 'not-allowed' : 'pointer'
+                          }}
+                          title={config.sync_status === 'IN_PROGRESS' ? 'Cannot edit while sync is in progress' : 'Edit Configuration'}
+                          disabled={config.sync_status === 'IN_PROGRESS'}
                           onClick={() => handleEditClick(config)}
                         >
                           <Edit2 size={15} />
@@ -858,8 +898,15 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                         )}
                         <button
                           className="btn"
-                          style={{ padding: '6px 8px', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)' }}
-                          title="Delete Connection"
+                          style={{
+                            padding: '6px 8px',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            color: 'var(--danger)',
+                            opacity: config.sync_status === 'IN_PROGRESS' ? 0.4 : 1,
+                            cursor: config.sync_status === 'IN_PROGRESS' ? 'not-allowed' : 'pointer'
+                          }}
+                          title={config.sync_status === 'IN_PROGRESS' ? 'Cannot delete while sync is in progress' : 'Delete Connection'}
+                          disabled={config.sync_status === 'IN_PROGRESS'}
                           onClick={() => handleDeleteClick(config)}
                         >
                           <Trash2 size={15} />

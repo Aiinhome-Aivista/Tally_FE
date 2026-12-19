@@ -53,6 +53,7 @@ const Connector = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSchedulerActive, setIsSchedulerActive] = useState(false);
   const [schedulerInterval, setSchedulerInterval] = useState('5');
+  const [schedulerTime, setSchedulerTime] = useState('13:00');
   const [isAnySyncRunning, setIsAnySyncRunning] = useState(false);
 
   const isMysqlConfigMatchingExisting = (cfg) => {
@@ -230,7 +231,16 @@ const Connector = () => {
     const timing = (config.scheduler_timing || '').trim().toLowerCase();
     const isAct = Boolean(timing && !['inactive', 'off', '0', 'none', ''].includes(timing));
     setIsSchedulerActive(isAct);
-    setSchedulerInterval(isAct && timing.match(/^\d+$/) ? timing : '5');
+    if (isAct && timing.startsWith('daily:')) {
+      setSchedulerInterval('daily');
+      setSchedulerTime(timing.slice(6) || '13:00');
+    } else if (isAct && timing === 'daily') {
+      setSchedulerInterval('daily');
+      setSchedulerTime('00:00');
+    } else {
+      setSchedulerInterval(isAct && timing.match(/^\d+$/) ? timing : '5');
+      setSchedulerTime('13:00');
+    }
     setIsEditMode(true);
     setIsDbCustomized(true);
     setConnectionState('connected');
@@ -427,7 +437,9 @@ const Connector = () => {
         report_name: reportName,
         file_format: fileFormat,
         request_xml: customRequest,
-        scheduler_timing: isSchedulerActive ? schedulerInterval : 'inactive',
+        scheduler_timing: isSchedulerActive
+          ? (schedulerInterval === 'daily' ? `daily:${schedulerTime || '13:00'}` : schedulerInterval)
+          : 'inactive',
         dynamic_filters: parsedFilters,
         database_name: mysqlConfig.database,
         db_type: mysqlConfig.db_type || 'mysql',
@@ -957,28 +969,50 @@ const Connector = () => {
                       </span>
 
                       {isSchedulerActive ? (
-                        <select
-                          value={schedulerInterval}
-                          onChange={e => setSchedulerInterval(e.target.value)}
-                          className="form-input"
-                          style={{
-                            flex: 1,
-                            height: '34px',
-                            padding: '0 6px',
-                            fontSize: '0.825rem',
-                            backgroundColor: 'var(--bg-secondary)',
-                            color: 'var(--text-primary)',
-                            cursor: 'pointer',
-                            borderRadius: '6px',
-                            border: '1px solid rgba(255, 255, 255, 0.1)'
-                          }}
-                          title="Sync Interval"
-                        >
-                          <option value="5" style={{ color: '#000', backgroundColor: '#fff' }}>every 5 mins</option>
-                          <option value="15" style={{ color: '#000', backgroundColor: '#fff' }}>every 15 mins</option>
-                          <option value="30" style={{ color: '#000', backgroundColor: '#fff' }}>every 30 mins</option>
-                          <option value="60" style={{ color: '#000', backgroundColor: '#fff' }}>every 1 hour</option>
-                        </select>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
+                          <select
+                            value={schedulerInterval}
+                            onChange={e => setSchedulerInterval(e.target.value)}
+                            className="form-input"
+                            style={{
+                              flex: 1,
+                              height: '34px',
+                              padding: '0 6px',
+                              fontSize: '0.825rem',
+                              backgroundColor: 'var(--bg-secondary)',
+                              color: 'var(--text-primary)',
+                              cursor: 'pointer',
+                              borderRadius: '6px',
+                              border: '1px solid rgba(255, 255, 255, 0.1)'
+                            }}
+                            title="Sync Frequency"
+                          >
+                            <option value="5" style={{ color: '#000', backgroundColor: '#fff' }}>every 5 mins</option>
+                            <option value="15" style={{ color: '#000', backgroundColor: '#fff' }}>every 15 mins</option>
+                            <option value="30" style={{ color: '#000', backgroundColor: '#fff' }}>every 30 mins</option>
+                            <option value="60" style={{ color: '#000', backgroundColor: '#fff' }}>every 1 hour</option>
+                            <option value="daily" style={{ color: '#000', backgroundColor: '#fff' }}>Daily</option>
+                          </select>
+                          {schedulerInterval === 'daily' && (
+                            <input
+                              type="time"
+                              value={schedulerTime}
+                              onChange={e => setSchedulerTime(e.target.value)}
+                              className="form-input"
+                              style={{
+                                width: '110px',
+                                height: '34px',
+                                padding: '0 6px',
+                                fontSize: '0.825rem',
+                                backgroundColor: 'var(--bg-secondary)',
+                                color: 'var(--text-primary)',
+                                borderRadius: '6px',
+                                border: '1px solid rgba(255, 255, 255, 0.1)'
+                              }}
+                              title="Daily Sync Time"
+                            />
+                          )}
+                        </div>
                       ) : (
                         <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic', paddingLeft: '4px' }}>
                           Manual sync only
