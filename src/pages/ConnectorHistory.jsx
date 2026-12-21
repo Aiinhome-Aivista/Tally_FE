@@ -543,8 +543,23 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     setIsSyncingAll(true);
     showToast('success', 'Starting Sequential Sync All...');
     
+    // Order by company -> Individual Entity (Yes) -> Primary Table (Yes) -> Child (No)
+    const getTier = (c) => {
+      const ind = (c.individual_entity || 'Yes').trim().toLowerCase();
+      const pri = (c.primary_table || 'Yes').trim().toLowerCase();
+      if (ind === 'yes') return 0;
+      if (pri === 'yes') return 1;
+      return 2;
+    };
+    const orderedConfigs = [...configs].sort((a, b) => {
+      const compA = (a.company_name || '').trim().toLowerCase();
+      const compB = (b.company_name || '').trim().toLowerCase();
+      if (compA !== compB) return compA.localeCompare(compB);
+      return getTier(a) - getTier(b);
+    });
+
     // Run sync one by one: wait for each connection's sync & DB insertion to finish before starting the next
-    for (const config of configs) {
+    for (const config of orderedConfigs) {
       setConfigs(prev => prev.map(c =>
         c.connection_name === config.connection_name ? { ...c, sync_status: 'IN_PROGRESS' } : c
       ));

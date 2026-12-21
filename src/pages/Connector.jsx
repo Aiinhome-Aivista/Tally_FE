@@ -54,6 +54,9 @@ const Connector = () => {
   const [isSchedulerActive, setIsSchedulerActive] = useState(false);
   const [schedulerInterval, setSchedulerInterval] = useState('5');
   const [schedulerTime, setSchedulerTime] = useState('13:00');
+  const [individualEntity, setIndividualEntity] = useState('Yes');
+  const [primaryTable, setPrimaryTable] = useState('Yes');
+  const [primaryConnectionName, setPrimaryConnectionName] = useState('');
   const [isAnySyncRunning, setIsAnySyncRunning] = useState(false);
 
   const isMysqlConfigMatchingExisting = (cfg) => {
@@ -242,6 +245,9 @@ const Connector = () => {
       setSchedulerTime('13:00');
     }
     setIsEditMode(true);
+    setIndividualEntity(config.individual_entity || 'Yes');
+    setPrimaryTable(config.primary_table || 'Yes');
+    setPrimaryConnectionName(config.primary_connection_name || '');
     setIsDbCustomized(true);
     setConnectionState('connected');
     setBaselineTally({ host: config.tally_host, port: config.tally_port });
@@ -446,7 +452,10 @@ const Connector = () => {
         db_host: mysqlConfig.host,
         db_port: mysqlConfig.port ? Number(mysqlConfig.port) : (isSqlSrv ? 1433 : 3306),
         db_username: mysqlConfig.username || '',
-        db_password: mysqlConfig.password || ''
+        db_password: mysqlConfig.password || '',
+        individual_entity: individualEntity,
+        primary_table: individualEntity === 'Yes' ? 'Yes' : primaryTable,
+        primary_connection_name: (individualEntity === 'No' && primaryTable === 'No') ? primaryConnectionName : null
       };
 
       // Save Target Database Config first
@@ -515,7 +524,12 @@ const Connector = () => {
                 setResponsePayload('Successfully completed');
               } else {
                 showToast('error', 'Sync Failed');
-                setResponsePayload(`ERROR: ${progressRes.data.message || 'Unknown error'}`);
+                let errMsg = progressRes.data.message || 'Unknown error';
+                try {
+                  const parsed = JSON.parse(errMsg);
+                  if (parsed?.sync?.error) errMsg = parsed.sync.error;
+                } catch {}
+                setResponsePayload(`ERROR: ${errMsg}`);
               }
               setHistoryRefreshKey(prev => prev + 1);
               setIsSendingRequest(false);
@@ -1020,6 +1034,69 @@ const Connector = () => {
                       )}
                     </div>
                   </div>
+                </div>
+
+                {/* Individual Entity / Primary Table / Primary Connection Name */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px', marginTop: '12px', marginBottom: '8px' }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Individual Entity</label>
+                    <select
+                      value={individualEntity}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setIndividualEntity(val);
+                        if (val === 'Yes') {
+                          setPrimaryTable('Yes');
+                          setPrimaryConnectionName('');
+                        }
+                      }}
+                      className="form-input"
+                      style={{ height: '44px', backgroundColor: 'var(--bg-panel)' }}
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </div>
+
+                  {individualEntity === 'No' && (
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Primary Table</label>
+                      <select
+                        value={primaryTable}
+                        onChange={e => {
+                          const val = e.target.value;
+                          setPrimaryTable(val);
+                          if (val === 'Yes') setPrimaryConnectionName('');
+                        }}
+                        className="form-input"
+                        style={{ height: '44px', backgroundColor: 'var(--bg-panel)' }}
+                      >
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {individualEntity === 'No' && primaryTable === 'No' && (
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Primary Connection Name</label>
+                      <select
+                        value={primaryConnectionName}
+                        onChange={e => setPrimaryConnectionName(e.target.value)}
+                        className="form-input"
+                        style={{ height: '44px', backgroundColor: 'var(--bg-panel)' }}
+                      >
+                        <option value="">-- Select Primary Connection --</option>
+                        {allConfigs
+                          .filter(c => c.connection_name !== connectionName)
+                          .map(c => (
+                            <option key={c.connection_name} value={c.connection_name}>
+                              {c.connection_name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
 
