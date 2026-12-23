@@ -276,40 +276,42 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     // Show loading spinner on manual refresh or initial load, never during silent background updates
     if (!silent) setIsLoading(true);
     try {
-      const res = await axios.get(`${API_URL}/config`);
-      
+      const [res, liveRes] = await Promise.all([
+        axios.get(`${API_URL}/config`),
+        axios.get(`${API_URL}/sync/live-status`).catch(() => ({ data: { statuses: {} } }))
+      ]);
+      const liveStatuses = liveRes?.data?.statuses || {};
+
       if (res.data && Array.isArray(res.data)) {
-        const configuredList = await Promise.all(res.data.map(async (cfg, idx) => {
+        const configuredList = res.data.map((cfg, idx) => {
           let lastSync = 'Never';
           let syncStatus = 'N/A';
           let rowsProcessed = (cfg.total_rows !== undefined && cfg.total_rows !== null) ? cfg.total_rows : 0;
-          
-          try {
-            const logsRes = await axios.get(`${API_URL}/logs?connection_name=${cfg.connection_name}&limit=1`);
-            if (logsRes.data && logsRes.data.logs && logsRes.data.logs.length > 0) {
-              const latestLog = logsRes.data.logs[0];
-              const date = parseLocalDate(latestLog.timestamp);
+          const live = liveStatuses[cfg.connection_name];
+
+          if (live) {
+            if (live.timestamp) {
+              const date = parseLocalDate(live.timestamp);
               lastSync = new Intl.DateTimeFormat('en-US', {
                 month: 'short', day: 'numeric',
                 hour: '2-digit', minute: '2-digit'
               }).format(date);
-              syncStatus = latestLog.status;
-              if (rowsProcessed === 0 && latestLog.records_fetched) {
-                rowsProcessed = latestLog.records_fetched;
-              }
             }
-          } catch (e) {
-            console.error("Failed to fetch logs for", cfg.connection_name, e);
+            syncStatus = live.status || 'N/A';
+            if (rowsProcessed === 0 && live.records_fetched) {
+              rowsProcessed = live.records_fetched;
+            }
           }
-          
+
           return {
             id: cfg.id || idx + 1,
             last_sync: lastSync,
             sync_status: syncStatus,
             rows_processed: rowsProcessed,
+            last_alter_id: live?.last_alter_id ?? cfg.last_alter_id ?? 0,
             ...cfg
           };
-        }));
+        });
         
         // Latest added connection always appears on top (id descending)
         configuredList.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
@@ -320,7 +322,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
       }
     } catch (err) {
       console.error("Failed to fetch configs", err);
-      if (!err.response) {
+      if (!err.response || err.response.status >= 502) {
         setConfigs(prev => prev.map(c => c.sync_status === 'IN_PROGRESS' ? { ...c, sync_status: 'ERROR' } : c));
       }
     } finally {
@@ -330,7 +332,10 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     }
   };
 
+  let isFetchingLiveRef = React.useRef(false);
   const fetchLiveStatus = async () => {
+    if (isFetchingLiveRef.current) return;
+    isFetchingLiveRef.current = true;
     try {
       const res = await axios.get(`${API_URL}/sync/live-status`);
       const statuses = res.data?.statuses || {};
@@ -349,7 +354,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
           return {
             ...cfg,
             sync_status: live.status || cfg.sync_status,
-            rows_processed: (live.status === 'IN_PROGRESS' || (live.records_fetched && live.records_fetched > 0)) ? (live.records_fetched || 0) : cfg.rows_processed,
+            rows_processed: live.status === 'IN_PROGRESS' ? (live.records_fetched || 0) : cfg.rows_processed,
             last_alter_id: live.last_alter_id !== undefined ? live.last_alter_id : cfg.last_alter_id,
             last_sync: updatedLastSync,
           };
@@ -357,9 +362,11 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
       );
     } catch (err) {
       // If backend is unreachable, stop showing IN_PROGRESS spinners
-      if (!err.response) {
+      if (!err.response || err.response.status >= 502) {
         setConfigs(prev => prev.map(c => c.sync_status === 'IN_PROGRESS' ? { ...c, sync_status: 'ERROR' } : c));
       }
+    } finally {
+      isFetchingLiveRef.current = false;
     }
   };
 
@@ -543,18 +550,22 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     setIsSyncingAll(true);
     showToast('success', 'Starting Sequential Sync All...');
     
-    // Run sync one by one: wait for each connection's sync & DB insertion to finish before starting the next
-    for (const config of configs) {
+    // Helper to run a single connection and wait for completion
+    const runAndWait = async (config, targetEndAlterId = null) => {
       setConfigs(prev => prev.map(c =>
         c.connection_name === config.connection_name ? { ...c, sync_status: 'IN_PROGRESS' } : c
       ));
       try {
-        const res = await axios.post(`${API_URL}/sync/start`, {
+        const payload = {
           connection_name: config.connection_name,
           tally_host: config.tally_host,
           tally_port: config.tally_port,
           request_xml: config.request_xml
-        });
+        };
+        if (targetEndAlterId !== null && targetEndAlterId !== undefined) {
+          payload.target_end_alter_id = targetEndAlterId;
+        }
+        const res = await axios.post(`${API_URL}/sync/start`, payload);
         const logId = res.data?.log_id;
         if (logId) {
           while (true) {
@@ -574,6 +585,51 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
         console.error(`Failed to start sync for ${config.connection_name}`, err);
       }
       await fetchConfigs(true);
+    };
+
+    // Group connections by unique Tally company name
+    const companyGroups = new Map();
+    for (const config of configs) {
+      const compKey = (config.company_name || '').trim() || '__DEFAULT__';
+      if (!companyGroups.has(compKey)) {
+        companyGroups.set(compKey, []);
+      }
+      companyGroups.get(compKey).push(config);
+    }
+
+    // For each company: 1) Individual=Yes, 2) getlastalterid, 3) Individual=No
+    for (const [compKey, groupConfigs] of companyGroups.entries()) {
+      const individualList = groupConfigs
+        .filter(c => c.individual_entity !== false)
+        .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+      const dependentList = groupConfigs
+        .filter(c => c.individual_entity === false)
+        .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+
+      for (const config of individualList) {
+        await runAndWait(config, null);
+      }
+
+      if (dependentList.length > 0) {
+        let targetEndAlterId = null;
+        try {
+          const sample = dependentList[0];
+          const alterRes = await axios.post(`${API_URL}/tally/getlastalterid`, {
+            tally_host: sample.tally_host,
+            tally_port: sample.tally_port,
+            company_name: sample.company_name
+          });
+          targetEndAlterId = alterRes.data?.last_alter_id ?? null;
+        } catch (alterErr) {
+          console.error(`Failed to fetch GETLASTALTERID for ${compKey}`, alterErr);
+          showToast('error', alterErr.response?.data?.detail || `Failed to fetch GETLASTALTERID for ${compKey}`);
+          continue;
+        }
+
+        for (const config of dependentList) {
+          await runAndWait(config, targetEndAlterId);
+        }
+      }
     }
     
     showToast('success', 'Sync All completed!');
@@ -702,6 +758,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                 <th>Database Name</th>
                 <th>Company Name</th>
                 <th>Report Name</th>
+                <th>Individual</th>
                 <th>Status</th>
                 <th>Rows Processed</th>
                 <th>Last Alter ID</th>
@@ -713,7 +770,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
             <tbody>
               {isLoading && configs.length === 0 ? (
                 <tr>
-                  <td colSpan="10" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
+                  <td colSpan="11" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-secondary)' }}>
                     <Loader2 size={36} className="spin" style={{ margin: '0 auto 12px', color: 'var(--accent-color)', display: 'block' }} />
                     <p style={{ margin: 0, fontWeight: 500, fontSize: '0.95rem' }}>Fetching connections... Please wait</p>
                   </td>
@@ -756,6 +813,18 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                     <td>
                       <span style={{ fontWeight: 600, padding: '2px 8px', borderRadius: '4px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-color)' }}>
                         {config.report_name || 'N/A'}
+                      </span>
+                    </td>
+                    <td>
+                      <span style={{
+                        fontWeight: 600,
+                        fontSize: '0.78rem',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        backgroundColor: config.individual_entity !== false ? 'rgba(16, 185, 129, 0.12)' : 'rgba(156, 163, 175, 0.15)',
+                        color: config.individual_entity !== false ? 'var(--success)' : 'var(--text-secondary)'
+                      }}>
+                        {config.individual_entity !== false ? 'Yes' : 'No'}
                       </span>
                     </td>
                     <td>

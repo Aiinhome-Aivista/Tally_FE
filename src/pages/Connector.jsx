@@ -54,6 +54,7 @@ const Connector = () => {
   const [isSchedulerActive, setIsSchedulerActive] = useState(false);
   const [schedulerInterval, setSchedulerInterval] = useState('5');
   const [schedulerTime, setSchedulerTime] = useState('13:00');
+  const [individualEntity, setIndividualEntity] = useState(true);
   const [isAnySyncRunning, setIsAnySyncRunning] = useState(false);
 
   const isMysqlConfigMatchingExisting = (cfg) => {
@@ -226,6 +227,7 @@ const Connector = () => {
     setCompanyName(config.company_name || '');
     setReportName(config.report_name || '');
     setFileFormat(config.file_format || 'XML');
+    setIndividualEntity(config.individual_entity !== undefined && config.individual_entity !== null ? Boolean(config.individual_entity) : true);
     setCustomRequest(config.request_xml || '');
     setDynamicFiltersStr(config.dynamic_filters ? JSON.stringify(config.dynamic_filters, null, 2) : '');
     const timing = (config.scheduler_timing || '').trim().toLowerCase();
@@ -436,6 +438,7 @@ const Connector = () => {
         company_name: companyName,
         report_name: reportName,
         file_format: fileFormat,
+        individual_entity: individualEntity,
         request_xml: customRequest,
         scheduler_timing: isSchedulerActive
           ? (schedulerInterval === 'daily' ? `daily:${schedulerTime || '13:00'}` : schedulerInterval)
@@ -474,7 +477,11 @@ const Connector = () => {
       setBaselineTally({ host, port });
       setConnectionState('connected');
       fetchConfig();
-      runAutoTest(connectionName, host, port, customRequest);
+      if (!isEditMode) {
+        runAutoTest(connectionName, host, port, customRequest);
+      } else {
+        setIsModalOpen(false);
+      }
 
     } catch (err) {
       showToast('error', err.response?.data?.detail || 'Operation Failed');
@@ -515,7 +522,14 @@ const Connector = () => {
                 setResponsePayload('Successfully completed');
               } else {
                 showToast('error', 'Sync Failed');
-                setResponsePayload(`ERROR: ${progressRes.data.message || 'Unknown error'}`);
+                let errMsg = progressRes.data.message || 'Unknown error';
+                if (typeof errMsg === 'string' && errMsg.trim().startsWith('{')) {
+                  try {
+                    const parsed = JSON.parse(errMsg);
+                    if (parsed?.sync?.error) errMsg = parsed.sync.error;
+                  } catch {}
+                }
+                setResponsePayload(`ERROR: ${errMsg}`);
               }
               setHistoryRefreshKey(prev => prev + 1);
               setIsSendingRequest(false);
@@ -887,7 +901,7 @@ const Connector = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 0.8fr 1.5fr', gap: '16px', marginBottom: '8px' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label">Company Name</label>
                     <input className="form-input" value={companyName} onChange={e => setCompanyName(e.target.value)} style={{ backgroundColor: 'var(--bg-panel)', height: '44px' }} placeholder="e.g. Acme Corp" />
@@ -895,6 +909,18 @@ const Connector = () => {
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label">Report Name</label>
                     <input className="form-input" value={reportName} onChange={e => setReportName(e.target.value)} style={{ backgroundColor: 'var(--bg-panel)', height: '44px' }} placeholder="e.g. Trial Balance" />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Individual Entity</label>
+                    <select
+                      value={individualEntity ? 'yes' : 'no'}
+                      onChange={e => setIndividualEntity(e.target.value === 'yes')}
+                      className="form-input"
+                      style={{ backgroundColor: 'var(--bg-panel)', height: '44px' }}
+                    >
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
                   </div>
 
                   {/* Auto Sync Scheduler inline */}
@@ -972,7 +998,16 @@ const Connector = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
                           <select
                             value={schedulerInterval}
-                            onChange={e => setSchedulerInterval(e.target.value)}
+                            onChange={e => {
+                              const val = e.target.value;
+                              setSchedulerInterval(val);
+                              if (val === 'daily') {
+                                const now = new Date();
+                                const hh = String(now.getHours()).padStart(2, '0');
+                                const mm = String(now.getMinutes()).padStart(2, '0');
+                                setSchedulerTime(`${hh}:${mm}`);
+                              }
+                            }}
                             className="form-input"
                             style={{
                               flex: 1,
