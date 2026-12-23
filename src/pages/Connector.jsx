@@ -452,10 +452,7 @@ const Connector = () => {
         db_host: mysqlConfig.host,
         db_port: mysqlConfig.port ? Number(mysqlConfig.port) : (isSqlSrv ? 1433 : 3306),
         db_username: mysqlConfig.username || '',
-        db_password: mysqlConfig.password || '',
-        individual_entity: individualEntity,
-        primary_table: individualEntity === 'Yes' ? 'Yes' : primaryTable,
-        primary_connection_name: (individualEntity === 'No' && primaryTable === 'No') ? primaryConnectionName : null
+        db_password: mysqlConfig.password || ''
       };
 
       // Save Target Database Config first
