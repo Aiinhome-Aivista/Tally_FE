@@ -245,8 +245,6 @@ const Connector = () => {
     }
     setIsEditMode(true);
     setIndividualEntity(config.individual_entity || 'Yes');
-    setPrimaryTable(config.primary_table || 'Yes');
-    setPrimaryConnectionName(config.primary_connection_name || '');
     setIsDbCustomized(true);
     setConnectionState('connected');
     setBaselineTally({ host: config.tally_host, port: config.tally_port });
