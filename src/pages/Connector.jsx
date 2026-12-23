@@ -1063,68 +1063,6 @@ const Connector = () => {
                   </div>
                 </div>
 
-                {/* Individual Entity / Primary Table / Primary Connection Name */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px', marginTop: '12px', marginBottom: '8px' }}>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Individual Entity</label>
-                    <select
-                      value={individualEntity}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setIndividualEntity(val);
-                        if (val === 'Yes') {
-                          setPrimaryTable('Yes');
-                          setPrimaryConnectionName('');
-                        }
-                      }}
-                      className="form-input"
-                      style={{ height: '44px', backgroundColor: 'var(--bg-panel)' }}
-                    >
-                      <option value="Yes">Yes</option>
-                      <option value="No">No</option>
-                    </select>
-                  </div>
-
-                  {individualEntity === 'No' && (
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">Primary Table</label>
-                      <select
-                        value={primaryTable}
-                        onChange={e => {
-                          const val = e.target.value;
-                          setPrimaryTable(val);
-                          if (val === 'Yes') setPrimaryConnectionName('');
-                        }}
-                        className="form-input"
-                        style={{ height: '44px', backgroundColor: 'var(--bg-panel)' }}
-                      >
-                        <option value="Yes">Yes</option>
-                        <option value="No">No</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {individualEntity === 'No' && primaryTable === 'No' && (
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">Primary Connection Name</label>
-                      <select
-                        value={primaryConnectionName}
-                        onChange={e => setPrimaryConnectionName(e.target.value)}
-                        className="form-input"
-                        style={{ height: '44px', backgroundColor: 'var(--bg-panel)' }}
-                      >
-                        <option value="">-- Select Primary Connection --</option>
-                        {allConfigs
-                          .filter(c => c.connection_name !== connectionName)
-                          .map(c => (
-                            <option key={c.connection_name} value={c.connection_name}>
-                              {c.connection_name}
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
               </div>
 
               <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', marginBottom: '16px' }}>
