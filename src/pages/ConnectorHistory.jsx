@@ -312,7 +312,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
             ...cfg
           };
         });
-        
+
         // Latest added connection always appears on top (id descending)
         configuredList.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
 
@@ -427,7 +427,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
           if (res.data && res.data.logs) {
             setConnectionLogs(res.data.logs);
           }
-        } catch (e) {}
+        } catch (e) { }
       }, 2000);
     }
     return () => {
@@ -442,9 +442,9 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     }
 
     // Immediately mark row as IN_PROGRESS for instant UI visual feedback
-    setConfigs(prev => prev.map(c => 
-      c.connection_name === config.connection_name 
-        ? { ...c, sync_status: 'IN_PROGRESS' } 
+    setConfigs(prev => prev.map(c =>
+      c.connection_name === config.connection_name
+        ? { ...c, sync_status: 'IN_PROGRESS' }
         : c
     ));
 
@@ -480,8 +480,8 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
     setDeleteModalOpen(false);
     setIsLoading(true);
     try {
-      const targetParam = connectionToDelete.id 
-        ? String(connectionToDelete.id) 
+      const targetParam = connectionToDelete.id
+        ? String(connectionToDelete.id)
         : (connectionToDelete.connection_name ? encodeURIComponent(connectionToDelete.connection_name) : 'blank');
       await axios.delete(`${API_URL}/config/${targetParam}`);
       showToast('success', 'Connection Deleted');
@@ -546,10 +546,10 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
       showToast('error', 'No connections to sync.');
       return;
     }
-    
+
     setIsSyncingAll(true);
     showToast('success', 'Starting Sequential Sync All...');
-    
+
     // Helper to run a single connection and wait for completion
     const runAndWait = async (config, targetEndAlterId = null) => {
       setConfigs(prev => prev.map(c =>
@@ -631,7 +631,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
         }
       }
     }
-    
+
     showToast('success', 'Sync All completed!');
     setIsSyncingAll(false);
   };
@@ -653,7 +653,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
           {!isEmbedded && <h1 className="page-title" style={{ margin: 0 }}>Connector History</h1>}
           {isEmbedded && <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Configured Connections</h2>}
-          
+
           {/* Database Filter Tabs */}
           <div style={{
             display: 'inline-flex',
@@ -716,7 +716,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
             </button>
           </div>
         </div>
-        
+
         <div style={{ display: 'flex', gap: '12px' }}>
           {/* --- BEGIN SYNC ALL BUTTON --- */}
           <button
@@ -846,7 +846,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                     </td>
                     <td style={{ fontWeight: 500 }}>
                       {isLoading ? (
-                         <CustomSpinner size={18} color="var(--text-secondary)" />
+                        <CustomSpinner size={18} color="var(--text-secondary)" />
                       ) : config.sync_status === 'IN_PROGRESS' ? (
                         config.rows_processed > 0 ? (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -857,7 +857,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                           <CustomSpinner size={18} color="var(--text-secondary)" />
                         )
                       ) : (
-                         config.rows_processed.toLocaleString()
+                        config.rows_processed.toLocaleString()
                       )}
                     </td>
                     <td style={{ fontWeight: 500 }}>
@@ -1072,69 +1072,69 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {visibleLogs.map((log) => {
-                const isSuccess = log.status === 'SUCCESS';
-                const isInProgress = log.status === 'IN_PROGRESS';
-                const borderColor = isSuccess 
-                  ? 'rgba(16, 185, 129, 0.25)' 
-                  : (isInProgress ? 'rgba(245, 158, 11, 0.35)' : 'rgba(239, 68, 68, 0.25)');
-                const barColor = isSuccess 
-                  ? 'var(--success)' 
-                  : (isInProgress ? 'var(--warning, #f59e0b)' : 'var(--danger)');
-                const statusColor = isSuccess 
-                  ? 'var(--success)' 
-                  : (isInProgress ? 'var(--warning, #f59e0b)' : 'var(--danger)');
+                  const isSuccess = log.status === 'SUCCESS';
+                  const isInProgress = log.status === 'IN_PROGRESS';
+                  const borderColor = isSuccess
+                    ? 'rgba(16, 185, 129, 0.25)'
+                    : (isInProgress ? 'rgba(245, 158, 11, 0.35)' : 'rgba(239, 68, 68, 0.25)');
+                  const barColor = isSuccess
+                    ? 'var(--success)'
+                    : (isInProgress ? 'var(--warning, #f59e0b)' : 'var(--danger)');
+                  const statusColor = isSuccess
+                    ? 'var(--success)'
+                    : (isInProgress ? 'var(--warning, #f59e0b)' : 'var(--danger)');
 
-                return (
-                  <div key={log.id} style={{
-                    backgroundColor: 'var(--bg-panel)',
-                    borderRadius: '12px',
-                    border: `1px solid ${borderColor}`,
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                    overflow: 'hidden',
-                    position: 'relative'
-                  }}>
-                    <div style={{
-                      position: 'absolute', top: 0, left: 0, bottom: 0, width: '4px',
-                      backgroundColor: barColor
-                    }}></div>
+                  return (
+                    <div key={log.id} style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderRadius: '12px',
+                      border: `1px solid ${borderColor}`,
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                      overflow: 'hidden',
+                      position: 'relative'
+                    }}>
+                      <div style={{
+                        position: 'absolute', top: 0, left: 0, bottom: 0, width: '4px',
+                        backgroundColor: barColor
+                      }}></div>
 
-                    <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          {isSuccess ? (
-                            <CheckCircle size={18} color="var(--success)" />
-                          ) : isInProgress ? (
-                            <Loader2 size={18} className="spin" color="var(--warning, #f59e0b)" />
-                          ) : (
-                            <XCircle size={18} color="var(--danger)" />
-                          )}
-                          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: statusColor, letterSpacing: '0.5px' }}>
-                            {isInProgress ? 'IN PROGRESS...' : log.status}
+                      <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            {isSuccess ? (
+                              <CheckCircle size={18} color="var(--success)" />
+                            ) : isInProgress ? (
+                              <Loader2 size={18} className="spin" color="var(--warning, #f59e0b)" />
+                            ) : (
+                              <XCircle size={18} color="var(--danger)" />
+                            )}
+                            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: statusColor, letterSpacing: '0.5px' }}>
+                              {isInProgress ? 'IN PROGRESS...' : log.status}
+                            </span>
+                          </div>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                            {new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(parseLocalDate(log.timestamp))}
                           </span>
                         </div>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                          {new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(parseLocalDate(log.timestamp))}
-                        </span>
-                      </div>
 
-                      <AuditLogView message={log.message} />
+                        <AuditLogView message={log.message} />
 
-                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                        <span style={{
-                          fontSize: '0.75rem',
-                          padding: '4px 10px',
-                          borderRadius: '12px',
-                          backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                          color: 'var(--accent-color)',
-                          fontWeight: 500
-                        }}>
-                          Records Fetched: {log.records_fetched}
-                        </span>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <span style={{
+                            fontSize: '0.75rem',
+                            padding: '4px 10px',
+                            borderRadius: '12px',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            color: 'var(--accent-color)',
+                            fontWeight: 500
+                          }}>
+                            Records Fetched: {log.records_fetched}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
               </div>
             );
           })()}
