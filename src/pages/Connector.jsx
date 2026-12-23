@@ -516,7 +516,7 @@ const Connector = () => {
               if (progressRes.data.message) {
                 setResponsePayload(progressRes.data.message);
               }
-              setTimeout(pollProgress, 2000);
+              setTimeout(pollProgress, 5000);
             } else {
               if (progressRes.data.status === 'SUCCESS') {
                 showToast('success', 'Sync Completed Successfully!');

@@ -376,9 +376,9 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
 
   const isAnySyncRunning = isSyncingAll || isRunning || configs.some(c => c.sync_status === 'IN_PROGRESS');
 
-  // Fast silent AJAX polling (2s) while a sync is running, slower (10s) when idle
+  // Fast silent AJAX polling (3s) while a sync is running, slower (30s) when idle
   useEffect(() => {
-    const pollMs = isAnySyncRunning ? 2000 : 10000;
+    const pollMs = isAnySyncRunning ? 3000 : 30000;
     const interval = setInterval(() => {
       fetchLiveStatus();
     }, pollMs);
@@ -777,7 +777,7 @@ const ConnectorHistory = ({ isEmbedded = false, onConfigUpdated, onRunManualSync
                 </tr>
               ) : filteredConfigs.length === 0 ? (
                 <tr>
-                  <td colSpan="10" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
+                  <td colSpan="11" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
                     <Database size={48} style={{ opacity: 0.5, marginBottom: '16px', display: 'inline-block' }} />
                     <p style={{ margin: 0 }}>
                       {configs.length === 0
